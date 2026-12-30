@@ -33,9 +33,13 @@ RUN set -eux; \
         redis \
         npm \
         tar \
-        ca-certificates; \
+        ca-certificates \
+        sudo; \
     addgroup -g 1000 cluster; \
     adduser -D -u 1000 -G cluster -s /bin/zsh -h /home/cluster cluster; \
+    echo 'cluster ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/cluster; \
+    chmod 0440 /etc/sudoers.d/cluster; \
+    visudo -c; \
     git init /tmp/oh-my-zsh; \
     git -C /tmp/oh-my-zsh remote add origin https://github.com/ohmyzsh/ohmyzsh.git; \
     git -C /tmp/oh-my-zsh fetch --depth 1 origin "${OHMYZSH_COMMIT}"; \
@@ -83,9 +87,9 @@ RUN set -eux; \
     chown -R cluster:cluster /home/cluster; \
     rm -rf /tmp/* /var/cache/apk/*
 
-# The sleeper only needs to stay alive for kubectl exec. Interactive debugging
-# tools in this image do not require root. Override with `--user 0` only when a
-# one-off task genuinely needs it (for example installing extra packages).
+# Default to UID 1000. Passwordless sudo is available when the runtime allows
+# privilege escalation. Restricted pods need `runAsUser: 0` or an ephemeral
+# debug container instead.
 USER cluster
 ENV HOME=/home/cluster
 
