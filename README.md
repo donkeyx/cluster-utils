@@ -22,7 +22,7 @@ A modern, lightweight Docker container designed for Kubernetes cluster debugging
 - 🚀 **Runs Continuously** - No timeouts, persistent debugging environment
 - 🎨 **Beautiful Welcome** - Colorized interface with tool inventory
 - 🐚 **Modern Shell** - Zsh with Oh My Zsh for enhanced productivity  
-- 🔧 **Latest Tools** - Automatically fetches latest versions (k6, etc.)
+- 🔧 **Pinned Tools** - Base image, k6, and Oh My Zsh are version-pinned and verified at build time
 - 📦 **Optimized Size** - Single-layer build, minimal footprint (~220MB)
 
 * **Container Registry**: `donkeyx/cluster-utils:latest` (DockerHub) or `ghcr.io/donkeyx/cluster-utils:latest` (GitHub)
@@ -80,6 +80,7 @@ kubectl exec -it service/cluster-utils -- zsh
 kubectl exec -it deployment/cluster-utils -- sh
 kubectl exec -it deployment/cluster-utils -- zsh
 
+# Sessions run as UID 1000 (non-root).
 # You'll see the welcome screen:
 ╭────────────────────────────────────────╮
 |         🐴 DonkeyX's Cluster Utils      │
@@ -115,7 +116,7 @@ kubectl exec -it deployment/cluster-utils -- zsh
   • npm/node (JavaScript runtime)
 
 ⚡ Load Testing:
-  • k6 (latest version - auto-updated)
+  • k6 (pinned release, checksum-verified at build)
 
 🐚 Shell Environment:
   • zsh with Oh My Zsh
@@ -151,6 +152,7 @@ docker run -d --name cluster-utils-test cluster-utils:local
 # Connect to test container (automatically switches to zsh!)
 docker exec -it cluster-utils-test sh
 
+# The image runs as UID 1000. Use --user 0 only if you need root for a one-off task.
 # Note: All commands work with Podman by replacing 'docker' with 'podman'
 ```
 
@@ -202,7 +204,7 @@ redis-cli -h redis-host info server
 
 ### Load Testing
 ```bash
-# k6 load testing (latest version auto-installed)
+# k6 load testing (pinned release, checksum-verified at build)
 k6 run --vus 10 --duration 30s script.js
 k6 run --http-debug https://api.example.com
 ```
@@ -221,7 +223,8 @@ dig service-name.namespace.svc.cluster.local
 ## 🎯 Key Improvements
 
 - **No Timeouts**: Container runs continuously until manually stopped
-- **Modern Tools**: Latest k6, PostgreSQL 17.6, npm instead of full Node.js
+- **Modern Tools**: Pinned k6, PostgreSQL client, npm instead of full Node.js
+- **Non-root runtime**: The container process and `kubectl exec` sessions run as UID 1000
 - **Optimized Size**: ~220MB (removed MongoDB tools, optimized layers)  
 - **Better UX**: Auto-switches to zsh, colorized welcome, tool inventory
 - **Deployment Ready**: Kubernetes Deployment (not Job) for persistence
