@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+### Changed
+- Build k6 v2.4.0 from source with Go 1.27.5 and golang.org/x/net v0.64.0, instead of the official binary, to clear the Go CVEs in it
+
 ## [4.0.0] - 2026-12-30
 ### Breaking changes
 - Default user is now UID 1000 (`cluster`), not root. `kubectl exec` and `docker exec` sessions start as that user.
