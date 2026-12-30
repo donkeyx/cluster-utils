@@ -107,7 +107,7 @@ kubectl exec -it deployment/cluster-utils -- zsh
   • curl, wget
 
 🗄️  Database Clients:
-  • psql (PostgreSQL client v17.6)
+  • psql (PostgreSQL client v19.0)
   • redis-cli (Redis client)
 
 🛠️  Development & Utilities:
@@ -237,7 +237,7 @@ The default user is UID 1000 with passwordless `sudo`. That works in unrestricte
 - **Optimized Size**: ~220MB (removed MongoDB tools, optimized layers)  
 - **Better UX**: Auto-switches to zsh, colorized welcome, tool inventory
 - **Deployment Ready**: Kubernetes Deployment (not Job) for persistence
-- **Multi-Shell Support**: Works with `sh`, `zsh`, or `bash` connections
+- **Multi-Shell Support**: Works with `sh` or `zsh` connections
 
 ## 🐴 Why "Braying at Broken Clusters"?
 
