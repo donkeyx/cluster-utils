@@ -10,6 +10,10 @@ on:
   pull_request:
     branches:
       - "master"
+  workflow_dispatch:
+  schedule:
+    # Weekly rebuild so published tags pick up Alpine package fixes between merges.
+    - cron: "17 4 * * 1"
 
 permissions:
   contents: read

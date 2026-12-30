@@ -18,8 +18,9 @@ spec:
       containers:
         - name: cluster-utils
           image: ghcr.io/donkeyx/cluster-utils:latest
+          imagePullPolicy: Always
           # Alternative: donkeyx/cluster-utils:latest (DockerHub)
-          # Remove RUNTIME env if it was only for timeout
+          # :latest is republished on merge to master, version tags, and the weekly rebuild.
       restartPolicy: Always
 ---
 apiVersion: v1
