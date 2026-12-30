@@ -80,7 +80,9 @@ kubectl exec -it service/cluster-utils -- zsh
 kubectl exec -it deployment/cluster-utils -- sh
 kubectl exec -it deployment/cluster-utils -- zsh
 
-# Sessions run as UID 1000 (non-root).
+# Sessions run as UID 1000. Use `sudo` for root tasks when the pod allows privilege escalation.
+# If the namespace sets `allowPrivilegeEscalation: false`, sudo will fail.
+# Fallback: `kubectl debug --profile=sysadmin` or run the container as `runAsUser: 0`.
 # You'll see the welcome screen:
 ╭────────────────────────────────────────╮
 |         🐴 DonkeyX's Cluster Utils      │
@@ -152,7 +154,9 @@ docker run -d --name cluster-utils-test cluster-utils:local
 # Connect to test container (automatically switches to zsh!)
 docker exec -it cluster-utils-test sh
 
-# The image runs as UID 1000. Use --user 0 only if you need root for a one-off task.
+# The image runs as UID 1000. Use `sudo apk add ...` when privilege escalation is allowed.
+# Restricted runtimes (`allowPrivilegeEscalation: false` or `--security-opt no-new-privileges`) block sudo.
+# Fallback: `--user 0`, `runAsUser: 0`, or `kubectl debug --profile=sysadmin`.
 # Note: All commands work with Podman by replacing 'docker' with 'podman'
 ```
 
@@ -218,13 +222,18 @@ cat /var/run/secrets/kubernetes.io/serviceaccount/namespace
 # Network troubleshooting within cluster
 nc -z -v service-name 80
 dig service-name.namespace.svc.cluster.local
+
+# Root tasks from the default UID 1000 session, when the pod allows privilege escalation
+sudo apk add --no-cache tcpdump
 ```
+
+The default user is UID 1000 with passwordless `sudo`. That works in unrestricted pods and in local `docker run` sessions. It does **not** work when the namespace or Pod security context sets `allowPrivilegeEscalation: false` (or the runtime equivalent `no-new-privileges`). In that case use `kubectl debug --profile=sysadmin`, or run this image as `runAsUser: 0`.
 
 ## 🎯 Key Improvements
 
 - **No Timeouts**: Container runs continuously until manually stopped
 - **Modern Tools**: Pinned k6, PostgreSQL client, npm instead of full Node.js
-- **Non-root runtime**: The container process and `kubectl exec` sessions run as UID 1000
+- **Non-root runtime**: The container process and `kubectl exec` sessions run as UID 1000, with passwordless `sudo` for root tasks when privilege escalation is allowed
 - **Optimized Size**: ~220MB (removed MongoDB tools, optimized layers)  
 - **Better UX**: Auto-switches to zsh, colorized welcome, tool inventory
 - **Deployment Ready**: Kubernetes Deployment (not Job) for persistence
