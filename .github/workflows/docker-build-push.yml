@@ -84,9 +84,11 @@ jobs:
 
       - name: Update DockerHub README
         if: github.event_name != 'pull_request' && vars.DOCKERHUB_USERNAME != ''
+        continue-on-error: true
         uses: peter-evans/dockerhub-description@19aa72802ae6730a0c3106ae5a7927a91d2177d4 # v5.0.1
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: donkeyx/cluster-utils
+          short-description: "Alpine debug toolbox for Kubernetes: network, DNS and load-test tools. Non-root with sudo."
           readme-filepath: ./README.md
