@@ -136,6 +136,15 @@ kubectl exec -it deployment/cluster-utils -- zsh
 ```
 
 
+## releases
+
+don't ship a final `vX.Y.Z` on the first tag.
+
+* cut `vX.Y.Z-rc.N`. docker publishes that rc tag and the sha tags only. `latest` stays put
+* test the rc image
+* run the Promote workflow with `rc-tag=vX.Y.Z-rc.N`. it retags that digest to `vX.Y.Z`, `X.Y.Z`, `X.Y`, `X` and `latest` on docker hub and ghcr, and creates the final git tag. no rebuild
+* `DOCKERHUB_USERNAME` has to be visible on the `deployment` environment, or as a repo var. docker publish still reads it from `ci`
+
 ## 🔨 Local Development
 
 ### Build Image Locally
