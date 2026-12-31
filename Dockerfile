@@ -36,8 +36,6 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 
 ENV TZ="Australia/Adelaide"
 
-# renovate: datasource=git-refs depName=https://github.com/ohmyzsh/ohmyzsh
-ARG OHMYZSH_COMMIT=fb8eb6ccb610ea99351a3c8bb76d147f2571fd02
 
 COPY --from=k6 /out/k6 /usr/local/bin/k6
 
@@ -63,20 +61,17 @@ RUN set -eux; \
         npm \
         tar \
         ca-certificates \
-        sudo; \
+        sudo \
+        oh-my-zsh; \
     addgroup -g 1000 cluster; \
     adduser -D -u 1000 -G cluster -s /bin/zsh -h /home/cluster cluster; \
     echo 'cluster ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/cluster; \
     chmod 0440 /etc/sudoers.d/cluster; \
     visudo -c; \
-    git init /tmp/oh-my-zsh; \
-    git -C /tmp/oh-my-zsh remote add origin https://github.com/ohmyzsh/ohmyzsh.git; \
-    git -C /tmp/oh-my-zsh fetch --depth 1 origin "${OHMYZSH_COMMIT}"; \
-    git -C /tmp/oh-my-zsh checkout --detach FETCH_HEAD; \
-    test "$(git -C /tmp/oh-my-zsh rev-parse HEAD)" = "${OHMYZSH_COMMIT}"; \
-    rm -rf /tmp/oh-my-zsh/.git; \
-    mv /tmp/oh-my-zsh /home/cluster/.oh-my-zsh; \
-    cp /home/cluster/.oh-my-zsh/templates/zshrc.zsh-template /home/cluster/.zshrc; \
+    cp -a /usr/share/oh-my-zsh /home/cluster/.oh-my-zsh; \
+    cp /usr/share/oh-my-zsh/templates/zshrc.zsh-template /home/cluster/.zshrc; \
+    sed -i 's|^export ZSH=.*|export ZSH="$HOME/.oh-my-zsh"|' /home/cluster/.zshrc; \
+    grep -q '^export ZSH="$HOME/.oh-my-zsh"' /home/cluster/.zshrc; \
     chmod 755 /usr/local/bin/k6 /app/runner.sh /app/welcome.sh; \
     { \
         echo '# Show welcome message on interactive shell login'; \
