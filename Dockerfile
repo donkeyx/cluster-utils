@@ -1,16 +1,45 @@
+# Build k6 from source so it picks up Go and x/net fixes the official binary doesn't have yet.
+# The source is pinned to the commit the v2.4.0 tag points at.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS k6
+
+# renovate: datasource=github-releases depName=grafana/k6
+ARG K6_VERSION=v2.4.0
+ARG K6_COMMIT=dd9395906d48437a8d7ab53e309afa47ad8d67e0
+ARG TARGETARCH
+
+WORKDIR /src
+RUN set -eux; \
+    apk add --no-cache git; \
+    git init; \
+    git remote add origin https://github.com/grafana/k6.git; \
+    git fetch --depth 1 origin "${K6_COMMIT}"; \
+    git checkout --detach FETCH_HEAD; \
+    test "$(git rev-parse HEAD)" = "${K6_COMMIT}"; \
+    git fetch --depth 1 origin "refs/tags/${K6_VERSION}"; \
+    test "$(git rev-parse "FETCH_HEAD^{commit}")" = "${K6_COMMIT}"; \
+    go get golang.org/x/net@v0.64.0; \
+    go mod tidy; \
+    go mod vendor; \
+    arch="${TARGETARCH:-}"; \
+    if [ -z "${arch}" ]; then \
+        case "$(uname -m)" in \
+            x86_64) arch=amd64 ;; \
+            aarch64) arch=arm64 ;; \
+            *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+        esac; \
+    fi; \
+    CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" go build -trimpath -buildvcs=false -o /out/k6 .; \
+    echo "built k6 ${K6_VERSION} for ${arch}"
+
 # Pin the Alpine 3.25.1 multi-arch index. Renovate can bump the tag and digest together.
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 ENV TZ="Australia/Adelaide"
 
-# Buildx sets TARGETARCH. The uname fallback keeps a plain `docker build` working.
-ARG TARGETARCH
-# renovate: datasource=github-releases depName=grafana/k6
-ARG K6_VERSION=v2.4.0
-ARG K6_SHA256_AMD64=5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87
-ARG K6_SHA256_ARM64=7bb415f59d81ad649a86f6da6b3e1bd2e4e64e84909deef13e9bca70608abccb
 # renovate: datasource=git-refs depName=https://github.com/ohmyzsh/ohmyzsh
 ARG OHMYZSH_COMMIT=fb8eb6ccb610ea99351a3c8bb76d147f2571fd02
+
+COPY --from=k6 /out/k6 /usr/local/bin/k6
 
 WORKDIR /app
 
@@ -48,25 +77,7 @@ RUN set -eux; \
     rm -rf /tmp/oh-my-zsh/.git; \
     mv /tmp/oh-my-zsh /home/cluster/.oh-my-zsh; \
     cp /home/cluster/.oh-my-zsh/templates/zshrc.zsh-template /home/cluster/.zshrc; \
-    arch="${TARGETARCH:-}"; \
-    if [ -z "${arch}" ]; then \
-        case "$(uname -m)" in \
-            x86_64) arch=amd64 ;; \
-            aarch64) arch=arm64 ;; \
-            *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
-        esac; \
-    fi; \
-    case "${arch}" in \
-        amd64) k6_sha256="${K6_SHA256_AMD64}" ;; \
-        arm64) k6_sha256="${K6_SHA256_ARM64}" ;; \
-        *) echo "unsupported TARGETARCH=${arch}" >&2; exit 1 ;; \
-    esac; \
-    curl -fsSL -o /tmp/k6.tar.gz "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-${arch}.tar.gz"; \
-    echo "${k6_sha256}  /tmp/k6.tar.gz" | sha256sum -c -; \
-    tar -xzf /tmp/k6.tar.gz -C /tmp; \
-    mv "/tmp/k6-${K6_VERSION}-linux-${arch}/k6" /usr/local/bin/k6; \
-    chmod 755 /usr/local/bin/k6; \
-    chmod 755 /app/runner.sh /app/welcome.sh; \
+    chmod 755 /usr/local/bin/k6 /app/runner.sh /app/welcome.sh; \
     { \
         echo '# Show welcome message on interactive shell login'; \
         echo 'if [[ $- == *i* ]] && [[ -z $WELCOME_SHOWN ]]; then'; \
