@@ -1,23 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended",
-    "docker:pinDigests",
-    "helpers:pinGitHubActionDigests"
-  ],
-  "automerge": false,
-  "platformAutomerge": false,
-  "pinDigests": true,
-  "separateMajorMinor": true,
-  "separateMultipleMajor": true,
-  "dependencyDashboard": true,
-  "labels": ["dependencies"],
+  "extends": ["github>donkeyx/.github"],
   "packageRules": [
-    {
-      "description": "Keep each major upgrade in its own labelled PR",
-      "matchUpdateTypes": ["major"],
-      "labels": ["dependencies", "major"]
-    },
     {
       "description": "Leave this project's published tags alone; master publishes :latest",
       "matchPackageNames": [

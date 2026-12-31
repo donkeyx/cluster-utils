@@ -15,117 +15,47 @@ on:
     # Weekly rebuild so published tags pick up Alpine package fixes between merges.
     - cron: "17 4 * * 1"
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   docker:
-    runs-on: ubuntu-latest
-    environment: ci
     permissions:
       contents: read
       packages: write
-      id-token: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Docker metadata setup
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: |
-            ghcr.io/donkeyx/cluster-utils
-            docker.io/donkeyx/cluster-utils
-          tags: |
-            type=sha
-            type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Login to Docker Hub
-        if: github.event_name != 'pull_request' && vars.DOCKERHUB_USERNAME != ''
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Login to GitHub Container Registry
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          # PRs only need amd64 so the image can be loaded and smoke tested.
-          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
-          load: ${{ github.event_name == 'pull_request' }}
-          # Scheduled rebuilds skip the layer cache so apk upgrade really picks up fixes.
-          no-cache: ${{ github.event_name == 'schedule' }}
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          # Attestations cannot be loaded by the local docker exporter used on PRs.
-          provenance: ${{ github.event_name != 'pull_request' && 'mode=max' || 'false' }}
-          sbom: ${{ github.event_name != 'pull_request' }}
-
-      - name: Smoke test tools
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          img="$(echo "${{ steps.meta.outputs.tags }}" | head -1)"
-          echo "testing ${img}"
-          test "$(docker run --rm --entrypoint id "${img}" -u)" = "1000"
-          docker run --rm --entrypoint sudo "${img}" -n true
-          docker run --rm --entrypoint /bin/sh "${img}" -c '
-            set -eu
-            for c in dig nslookup host curl wget git jq vim tmux psql redis-cli npm node zsh tar sudo k6; do
-              command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }
-            done
-            nc -h 2>&1 | head -1 || true
-            dig -v 2>&1
-            curl --version | head -1
-            wget --version | head -1
-            git --version
-            jq --version
-            vim --version | head -1
-            tmux -V
-            psql --version
-            redis-cli --version
-            npm --version
-            node --version
-            zsh --version
-            k6 version
-            test -f "$HOME/.oh-my-zsh/oh-my-zsh.sh"
-            grep -q "^export ZSH=" "$HOME/.zshrc"
-            zsh -i -c "exit" 2>&1 | grep -q "DonkeyX" || { echo "welcome did not print"; zsh -i -c "exit" 2>&1 | tail -5; exit 1; }
-            echo "all tools ok"
-          '
-
-      - name: Update DockerHub README
-        if: github.event_name != 'pull_request' && vars.DOCKERHUB_USERNAME != ''
-        continue-on-error: true
-        uses: peter-evans/dockerhub-description@19aa72802ae6730a0c3106ae5a7927a91d2177d4 # v5.0.1
-        with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: donkeyx/cluster-utils
-          short-description: "Alpine debug toolbox for Kubernetes: network, DNS and load-test tools. Non-root with sudo."
-          readme-filepath: ./README.md
+      security-events: write
+    uses: donkeyx/.github/.github/workflows/docker.yml@c5e3616814f2af8ecfe2e4900d6dbbf6e56e52a8 # c5e3616
+    with:
+      publish: ${{ github.event_name != 'pull_request' }}
+      # Scheduled rebuilds skip the layer cache so apk upgrade really picks up fixes.
+      no-cache: ${{ github.event_name == 'schedule' }}
+      dockerhub-short-description: "Alpine debug toolbox for Kubernetes: network, DNS and load-test tools. Non-root with sudo."
+      smoke-run: |
+        set -euo pipefail
+        test "$(docker run --rm --entrypoint id "${IMAGE}" -u)" = "1000"
+        docker run --rm --entrypoint sudo "${IMAGE}" -n true
+        docker run --rm --entrypoint /bin/sh "${IMAGE}" -c '
+          set -eu
+          for c in dig nslookup host curl wget git jq vim tmux psql redis-cli npm node zsh tar sudo k6; do
+            command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }
+          done
+          nc -h 2>&1 | head -1 || true
+          dig -v 2>&1
+          curl --version | head -1
+          wget --version | head -1
+          git --version
+          jq --version
+          vim --version | head -1
+          tmux -V
+          psql --version
+          redis-cli --version
+          npm --version
+          node --version
+          zsh --version
+          k6 version
+          test -f "$HOME/.oh-my-zsh/oh-my-zsh.sh"
+          grep -q "^export ZSH=" "$HOME/.zshrc"
+          zsh -i -c "exit" 2>&1 | grep -q "DonkeyX" || { echo "welcome did not print"; zsh -i -c "exit" 2>&1 | tail -5; exit 1; }
+          echo "all tools ok"
+        '
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
