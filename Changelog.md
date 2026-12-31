@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 ### Changed
+- Oh My Zsh now comes from the Alpine oh-my-zsh package (snapshot 0_git20260524) instead of a git checkout pinned to fb8eb6c from 2026-12-29, so it is a bit older. It still lives in ~/.oh-my-zsh
+- Weekly rebuild skips the Docker layer cache so apk upgrade actually picks up Alpine security fixes
+- PRs build amd64 only and smoke test that every tool runs, the user is UID 1000, sudo works and the welcome prints
 - Build k6 v2.4.0 from source with Go 1.27.5 and golang.org/x/net v0.64.0, instead of the official binary, to clear the Go CVEs in it
 
 ## [4.0.0] - 2026-12-30

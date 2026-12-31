@@ -72,7 +72,11 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          # PRs only need amd64 so the image can be loaded and smoke tested.
+          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
+          load: ${{ github.event_name == 'pull_request' }}
+          # Scheduled rebuilds skip the layer cache so apk upgrade really picks up fixes.
+          no-cache: ${{ github.event_name == 'schedule' }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -81,6 +85,39 @@ jobs:
           # Attestations cannot be loaded by the local docker exporter used on PRs.
           provenance: ${{ github.event_name != 'pull_request' && 'mode=max' || 'false' }}
           sbom: ${{ github.event_name != 'pull_request' }}
+
+      - name: Smoke test tools
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          img="$(echo "${{ steps.meta.outputs.tags }}" | head -1)"
+          echo "testing ${img}"
+          test "$(docker run --rm --entrypoint id "${img}" -u)" = "1000"
+          docker run --rm --entrypoint sudo "${img}" -n true
+          docker run --rm --entrypoint /bin/sh "${img}" -c '
+            set -eu
+            for c in dig nslookup host curl wget git jq vim tmux psql redis-cli npm node zsh tar sudo k6; do
+              command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }
+            done
+            nc -h 2>&1 | head -1 || true
+            dig -v 2>&1
+            curl --version | head -1
+            wget --version | head -1
+            git --version
+            jq --version
+            vim --version | head -1
+            tmux -V
+            psql --version
+            redis-cli --version
+            npm --version
+            node --version
+            zsh --version
+            k6 version
+            test -f "$HOME/.oh-my-zsh/oh-my-zsh.sh"
+            grep -q "^export ZSH=" "$HOME/.zshrc"
+            zsh -i -c "exit" 2>&1 | grep -q "DonkeyX" || { echo "welcome did not print"; zsh -i -c "exit" 2>&1 | tail -5; exit 1; }
+            echo "all tools ok"
+          '
 
       - name: Update DockerHub README
         if: github.event_name != 'pull_request' && vars.DOCKERHUB_USERNAME != ''
