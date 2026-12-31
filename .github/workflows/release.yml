@@ -4,75 +4,13 @@ on:
   push:
     tags: [ 'v*.*.*' ]
 
-permissions:
-  contents: read
-
-env:
-  IMAGE_NAME: ${{ github.repository }}
+permissions: {}
 
 jobs:
-  build:
-    environment: deployment # this gets the secrets for deployments
-
-    runs-on: ubuntu-latest
+  release:
     permissions:
       contents: write
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # ################################
-      # create release and push assets
-      # ################################
-      - name: Verify Docker build
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          docker build -t cluster-utils:release-test .
-
-      - name: Prepare release notes
-        id: notes
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          changelog=""
-          for candidate in CHANGELOG.md Changelog.md; do
-            if [ -f "$candidate" ]; then
-              changelog="$candidate"
-              break
-            fi
-          done
-          : > release-notes.md
-          if [ -n "$changelog" ]; then
-            awk -v ver="$version" '
-              index($0, "## [" ver "]") == 1 { in_section=1; next }
-              in_section && index($0, "## [") == 1 { exit }
-              in_section { print }
-            ' "$changelog" > release-notes.md
-          fi
-          if [ -s release-notes.md ]; then
-            echo "source=changelog" >> "$GITHUB_OUTPUT"
-          else
-            echo "source=generated" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Release from changelog
-        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
-        if: startsWith(github.ref, 'refs/tags/') && steps.notes.outputs.source == 'changelog'
-        with:
-          draft: false
-          body_path: release-notes.md
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Release from generated notes
-        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
-        if: startsWith(github.ref, 'refs/tags/') && steps.notes.outputs.source == 'generated'
-        with:
-          draft: false
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    uses: donkeyx/.github/.github/workflows/release.yml@6f6f03cd2b025c68d57a67a1eebc7095222b7db0 # 6f6f03c
+    with:
+      environment: deployment
+      build-command: docker build -t cluster-utils:release-test .
