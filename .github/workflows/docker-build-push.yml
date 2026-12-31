@@ -23,12 +23,9 @@ jobs:
       contents: read
       packages: write
       security-events: write
-    uses: donkeyx/.github/.github/workflows/docker.yml@c5e3616814f2af8ecfe2e4900d6dbbf6e56e52a8 # c5e3616
+    uses: donkeyx/.github/.github/workflows/docker.yml@6f6f03cd2b025c68d57a67a1eebc7095222b7db0 # 6f6f03c
     with:
       publish: ${{ github.event_name != 'pull_request' }}
-      # PR builds stay local, so the shared scan job cannot pull the image.
-      # Published images are still scanned by image-scan.yml.
-      scan: ${{ github.event_name != 'pull_request' }}
       # Scheduled rebuilds skip the layer cache so apk upgrade really picks up fixes.
       no-cache: ${{ github.event_name == 'schedule' }}
       dockerhub-short-description: "Alpine debug toolbox for Kubernetes: network, DNS and load-test tools. Non-root with sudo."
